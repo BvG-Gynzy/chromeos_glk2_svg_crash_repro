@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ChromeOS GLK 2: generated thin paths</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; }
+  #icon { position: absolute; display: none; }
+  input[type=number] { width: 6em; }
+  label { margin-right: 12px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<p>
+  Draws a generated SVG as an <code>&lt;img&gt;</code>, like <code>crash.svg</code>: a 400×400 viewBox, the path in the same group
+  (<code>translate</code> + <code>rotate</code> around the same centre), so with the defaults it lands where line 6 lands.
+  Nothing is drawn until you press Draw.
+</p>
+<p>
+  <label>shape <select id="shape">
+    <option value="line6">line 6 (original path)</option>
+    <option value="line6-stretched">line 6 stretched horizontally by "length"</option>
+    <option value="straight">straight bar, square ends</option>
+    <option value="rounded">straight bar, round ends</option>
+  </select></label>
+  <label>length × <input id="length" type="number" step="0.25" value="2"></label>
+  <label>thickness (device px at the drawn height) <input id="thickness" type="number" step="0.05" value="0.47"></label>
+  <label>rotate ° <input id="rotate" type="number" step="1" value="10"></label>
+</p>
+<p>
+  <label>left <input id="left" type="number" step="0.001"> px</label>
+  <label>top <input id="top" type="number" step="0.001"> px</label>
+  <label>height <input id="height" type="number" step="0.25" value="24"> px</label>
+  <button id="draw">Draw</button>
+</p>
+<p id="info"></p>
+<p id="last"></p>
+<img id="icon" alt="">
+<script>
+  // Line 6 of notebook.svg, in the coordinates of its group.
+  const LINE6 = "M3.03703564,215.730593 C3.44716833,215.94777 4.16068697,216.300697 5.13568497,216.744005 C6.73421968,217.470819 8.50769773,218.195252 10.4156902,218.871563 C15.7714234,220.769969 21.1471417,221.938941 26.278811,222.004514 C26.4268288,222.006405 26.5744926,222.007354 26.7217986,222.007354 C31.9963782,222.007354 34.9112087,221.078465 39.4861355,218.637523 L39.6236914,218.564124 C43.0795795,216.720264 44.7545747,216.182071 48.3305136,216.182071 C51.8765996,216.182071 53.3534221,216.688573 56.4332979,218.508738 L56.5107611,218.554519 C60.7348529,221.050858 63.5436237,222.007354 68.8219838,222.007354 C73.9588747,222.007354 76.8467357,221.117289 81.5444655,218.745426 L81.6782264,218.677885 C85.4793153,216.758683 87.3624597,216.182071 91.2722809,216.182071 C95.6123596,216.182071 100.33322,217.185827 105.049878,218.868837 C106.721146,219.465183 108.268821,220.104091 109.648867,220.740364 C110.126174,220.960427 110.546108,221.163149 110.903308,221.342833 C111.106593,221.445093 111.23683,221.513083 111.288718,221.541097 C113.176021,222.560065 115.53202,221.85614 116.550987,219.968837 C117.569955,218.081534 116.86603,215.725535 114.978727,214.706567 C114.572367,214.487171 113.866603,214.132147 112.900882,213.686899 C111.319657,212.957872 109.56006,212.231479 107.66014,211.553545 C102.173402,209.595753 96.6202187,208.415027 91.2722809,208.415027 C85.9421676,208.415027 82.9681278,209.325667 78.1774995,211.744496 L78.0438108,211.812001 C74.3350543,213.684535 72.5318151,214.24031 68.8219838,214.24031 C65.1287426,214.24031 63.5904733,213.716469 60.4624172,211.867862 L60.3850048,211.822111 C56.2106965,209.355151 53.4695498,208.415027 48.3305136,208.415027 C43.2667564,208.415027 40.4488862,209.320438 35.9675017,211.711442 L35.8299123,211.784859 C32.2815184,213.678096 30.5173063,214.24031 26.7217986,214.24031 C22.2133794,214.184887 17.6299884,213.188211 13.0106191,211.550818 C11.3236445,210.952849 9.75474034,210.311981 8.3504717,209.673495 C7.86426043,209.452426 7.43558473,209.248655 7.07011295,209.067882 C6.86133498,208.964614 6.72668504,208.895586 6.67176911,208.866506 C4.77630399,207.862802 2.42606311,208.585718 1.42235918,210.481183 C0.418655246,212.376648 1.14157052,214.726889 3.03703564,215.730593 Z";
+  const LINE6_LENGTH = 117.2;
+  const LINE6_MID_Y = 215.2;
+
+  const field = (id) => document.getElementById(id);
+  const ids = ["shape", "length", "thickness", "rotate", "left", "top", "height"];
+  const params = new URLSearchParams(location.search);
+  field("left").value = (innerWidth * 0.87549).toFixed(3);
+  field("top").value = (innerHeight * 0.10624).toFixed(3);
+  for (const id of ids) if (params.has(id)) field(id).value = params.get(id);
+  field("info").textContent = `viewport ${innerWidth}×${innerHeight}, dpr ${devicePixelRatio}`;
+
+  function buildSvg(o) {
+    // Thickness is given in device pixels at the drawn height; convert it to viewBox units.
+    const units = (o.thickness * 400) / (o.height * devicePixelRatio);
+    const length = LINE6_LENGTH * o.length;
+    let shape;
+    if (o.shape === "line6") shape = `<path d="${LINE6}"/>`;
+    else if (o.shape === "line6-stretched") shape = `<path transform="scale(${o.length} 1)" d="${LINE6}"/>`;
+    else {
+      const rx = o.shape === "rounded" ? units / 2 : 0;
+      shape = `<rect x="0.4" y="${LINE6_MID_Y - units / 2}" width="${length}" height="${units}" rx="${rx}"/>`;
+    }
+    const transform = `translate(2 -12) translate(158.034298 196.337184) rotate(${o.rotate}) translate(-158.034298 -196.337184) translate(66.534298 84.837184)`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><g transform="${transform}" fill="#A19A8C">${shape}</g></svg>`;
+  }
+
+  const previous = localStorage.getItem("glk2-synthetic-last");
+  if (previous) field("last").textContent = `Previous draw (if the browser crashed, this one): ${previous}`;
+
+  field("draw").onclick = () => {
+    const o = Object.fromEntries(ids.map((id) => [id, id === "shape" ? field(id).value : Number(field(id).value)]));
+    const description = `${o.shape}, length ×${o.length}, thickness ${o.thickness}px, rotate ${o.rotate}°, left ${o.left}, top ${o.top}, height ${o.height}, viewport ${innerWidth}×${innerHeight}, dpr ${devicePixelRatio}`;
+    localStorage.setItem("glk2-synthetic-last", description);
+    history.replaceState(null, "", "?" + new URLSearchParams(ids.map((id) => [id, field(id).value])));
+    const icon = field("icon");
+    Object.assign(icon.style, { left: `${o.left}px`, top: `${o.top}px`, height: `${o.height}px`, display: "block" });
+    icon.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(buildSvg(o));
+    field("last").textContent = `Drawn: ${description}`;
+  };
+</script>
+</body>
+</html>
