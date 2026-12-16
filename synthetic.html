@@ -21,6 +21,7 @@
     <option value="line6">line 6 (original path)</option>
     <option value="line6-stretched">line 6 stretched horizontally by "length"</option>
     <option value="line6-polygon">line 6 flattened to straight segments ("segments" per curve)</option>
+    <option value="line6-no-tiny-lines">line 6 without its 6 tiny straight segments (&lt; 0.2 units)</option>
     <option value="line6-scaled">line 6 scaled vertically to "thickness"</option>
     <option value="straight">straight bar, square ends</option>
     <option value="rounded">straight bar, round ends</option>
@@ -76,12 +77,34 @@
     return out.join(" ");
   }
 
+  // Drops every straight segment shorter than `maxLength`; the next curve then starts where the previous one ended.
+  function withoutTinyLines(d, maxLength) {
+    const tokens = d.match(/[MCLZ]|-?\d*\.?\d+/g);
+    const out = [];
+    let i = 0, x = 0, y = 0;
+    const num = () => Number(tokens[i++]);
+    while (i < tokens.length) {
+      const command = tokens[i++];
+      if (command === "M") { x = num(); y = num(); out.push(`M${x},${y}`); }
+      else if (command === "L") {
+        const [nx, ny] = [num(), num()];
+        if (Math.hypot(nx - x, ny - y) >= maxLength) { out.push(`L${nx},${ny}`); x = nx; y = ny; }
+      } else if (command === "C") {
+        const values = [num(), num(), num(), num(), num(), num()];
+        out.push(`C${values.slice(0, 2)} ${values.slice(2, 4)} ${values.slice(4)}`);
+        [x, y] = values.slice(4);
+      } else if (command === "Z") out.push("Z");
+    }
+    return out.join(" ");
+  }
+
   function buildSvg(o) {
     // Thickness is given in device pixels at the drawn height; convert it to viewBox units.
     const units = (o.thickness * 400) / (o.height * devicePixelRatio);
     const length = LINE6_LENGTH * o.length;
     let shape;
     if (o.shape === "line6") shape = `<path d="${LINE6}"/>`;
+    else if (o.shape === "line6-no-tiny-lines") shape = `<path d="${withoutTinyLines(LINE6, 0.2)}"/>`;
     else if (o.shape === "line6-polygon") shape = `<path d="${flatten(LINE6, o.segments)}"/>`;
     else if (o.shape === "line6-scaled") {
       // The original is 7.77 units thick; scale around its middle so it gets the requested thickness.
