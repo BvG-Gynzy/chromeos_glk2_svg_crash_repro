@@ -20,12 +20,15 @@
   <label>shape <select id="shape">
     <option value="line6">line 6 (original path)</option>
     <option value="line6-stretched">line 6 stretched horizontally by "length"</option>
+    <option value="line6-polygon">line 6 flattened to straight segments ("segments" per curve)</option>
+    <option value="line6-scaled">line 6 scaled vertically to "thickness"</option>
     <option value="straight">straight bar, square ends</option>
     <option value="rounded">straight bar, round ends</option>
   </select></label>
   <label>length × <input id="length" type="number" step="0.25" value="2"></label>
   <label>thickness (device px at the drawn height) <input id="thickness" type="number" step="0.05" value="0.47"></label>
-  <label>rotate ° <input id="rotate" type="number" step="1" value="10"></label>
+  <label>rotate ° <input id="rotate" type="number" step="0.1" value="10"></label>
+  <label>segments per curve <input id="segments" type="number" step="1" min="1" value="16"></label>
 </p>
 <p>
   <label>left <input id="left" type="number" step="0.001"> px</label>
@@ -43,12 +46,35 @@
   const LINE6_MID_Y = 215.2;
 
   const field = (id) => document.getElementById(id);
-  const ids = ["shape", "length", "thickness", "rotate", "left", "top", "height"];
+  const ids = ["shape", "length", "thickness", "rotate", "segments", "left", "top", "height"];
   const params = new URLSearchParams(location.search);
   field("left").value = (innerWidth * 0.87549).toFixed(3);
   field("top").value = (innerHeight * 0.10624).toFixed(3);
   for (const id of ids) if (params.has(id)) field(id).value = params.get(id);
   field("info").textContent = `viewport ${innerWidth}×${innerHeight}, dpr ${devicePixelRatio}`;
+
+  // Replaces every cubic Bézier of an absolute M/C/L/Z path by `segments` straight lines.
+  function flatten(d, segments) {
+    const tokens = d.match(/[MCLZ]|-?\d*\.?\d+/g);
+    const out = [];
+    let i = 0, x = 0, y = 0;
+    const num = () => Number(tokens[i++]);
+    while (i < tokens.length) {
+      const command = tokens[i++];
+      if (command === "M" || command === "L") { x = num(); y = num(); out.push(`${command}${x},${y}`); }
+      else if (command === "C") {
+        const [x1, y1, x2, y2, x3, y3] = [num(), num(), num(), num(), num(), num()];
+        for (let k = 1; k <= segments; k++) {
+          const t = k / segments, u = 1 - t;
+          const px = u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
+          const py = u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
+          out.push(`L${px.toFixed(4)},${py.toFixed(4)}`);
+        }
+        x = x3; y = y3;
+      } else if (command === "Z") out.push("Z");
+    }
+    return out.join(" ");
+  }
 
   function buildSvg(o) {
     // Thickness is given in device pixels at the drawn height; convert it to viewBox units.
@@ -56,6 +82,12 @@
     const length = LINE6_LENGTH * o.length;
     let shape;
     if (o.shape === "line6") shape = `<path d="${LINE6}"/>`;
+    else if (o.shape === "line6-polygon") shape = `<path d="${flatten(LINE6, o.segments)}"/>`;
+    else if (o.shape === "line6-scaled") {
+      // The original is 7.77 units thick; scale around its middle so it gets the requested thickness.
+      const factor = units / 7.77;
+      shape = `<path transform="translate(0 ${LINE6_MID_Y}) scale(1 ${factor}) translate(0 ${-LINE6_MID_Y})" d="${LINE6}"/>`;
+    }
     else if (o.shape === "line6-stretched") shape = `<path transform="scale(${o.length} 1)" d="${LINE6}"/>`;
     else {
       const rx = o.shape === "rounded" ? units / 2 : 0;
@@ -70,7 +102,7 @@
 
   field("draw").onclick = () => {
     const o = Object.fromEntries(ids.map((id) => [id, id === "shape" ? field(id).value : Number(field(id).value)]));
-    const description = `${o.shape}, length ×${o.length}, thickness ${o.thickness}px, rotate ${o.rotate}°, left ${o.left}, top ${o.top}, height ${o.height}, viewport ${innerWidth}×${innerHeight}, dpr ${devicePixelRatio}`;
+    const description = `${o.shape}, length ×${o.length}, thickness ${o.thickness}px, rotate ${o.rotate}°, segments ${o.segments}, left ${o.left}, top ${o.top}, height ${o.height}, viewport ${innerWidth}×${innerHeight}, dpr ${devicePixelRatio}`;
     localStorage.setItem("glk2-synthetic-last", description);
     history.replaceState(null, "", "?" + new URLSearchParams(ids.map((id) => [id, field(id).value])));
     const icon = field("icon");
