@@ -23,6 +23,11 @@
     <option value="notebook.svg">notebook.svg (original)</option>
     <option value="notebook.png">notebook.png (the fix: 192×192 PNG)</option>
   </select></label>
+  <label>mode <select id="mode">
+    <option value="img">img (the browser draws the SVG at display size)</option>
+    <option value="canvas4x">canvas 4x (drawn on a canvas at 4× size, shown as a bitmap)</option>
+    <option value="crispEdges">crispEdges (shape-rendering="crispEdges" on the SVG)</option>
+  </select></label>
   <button id="draw">Draw</button>
 </p>
 <p>
@@ -45,6 +50,8 @@
   height.value = params.get("height") ?? height.value;
   const image = document.getElementById("image");
   image.value = params.get("image") ?? image.value;
+  const mode = document.getElementById("mode");
+  mode.value = params.get("mode") ?? mode.value;
   document.getElementById("defaults").textContent = `${defaultLeft}, ${defaultTop} in a ${innerWidth}×${innerHeight} viewport`;
   document.getElementById("dpr").textContent = devicePixelRatio;
 
@@ -52,13 +59,36 @@
   const previous = localStorage.getItem("glk2-minimal-last");
   if (previous) document.getElementById("last").textContent = `Previous draw (if the browser crashed, this one): ${previous}`;
 
-  document.getElementById("draw").onclick = () => {
-    const description = `${image.value}, left ${left.value}, top ${top_.value}, height ${height.value}, viewport ${innerWidth}×${innerHeight}, dpr ${devicePixelRatio}`;
+  // Returns the URL to show for the chosen mode.
+  async function sourceFor(file, cssHeight) {
+    if (mode.value === "crispEdges") {
+      const text = await (await fetch(file)).text();
+      const svg = text.replace(/<svg\b/, '<svg shape-rendering="crispEdges"');
+      return URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    }
+    if (mode.value === "canvas4x") {
+      const source = new Image();
+      source.src = file;
+      await source.decode();
+      const pixelHeight = Math.round(cssHeight * 4 * devicePixelRatio);
+      const pixelWidth = Math.round(pixelHeight * source.naturalWidth / source.naturalHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+      canvas.getContext("2d").drawImage(source, 0, 0, pixelWidth, pixelHeight);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      return URL.createObjectURL(blob);
+    }
+    return file;
+  }
+
+  document.getElementById("draw").onclick = async () => {
+    const description = `${image.value} (${mode.value}), left ${left.value}, top ${top_.value}, height ${height.value}, viewport ${innerWidth}×${innerHeight}, dpr ${devicePixelRatio}`;
     localStorage.setItem("glk2-minimal-last", description);
-    history.replaceState(null, "", `?image=${image.value}&left=${left.value}&top=${top_.value}&height=${height.value}`);
+    history.replaceState(null, "", `?image=${image.value}&mode=${mode.value}&left=${left.value}&top=${top_.value}&height=${height.value}`);
     const icon = document.getElementById("icon");
+    icon.src = await sourceFor(image.value, Number(height.value));
     Object.assign(icon.style, { left: `${left.value}px`, top: `${top_.value}px`, height: `${height.value}px`, display: "block" });
-    icon.src = image.value;
     document.getElementById("last").textContent = `Drawn: ${description}`;
   };
 </script>
