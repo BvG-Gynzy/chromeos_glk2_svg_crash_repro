@@ -1,7 +1,7 @@
 # ChromeOS GLK 2: a small SVG crashes the browser
 
 On Chromebooks with an Intel UHD Graphics 600 (Gemini Lake, "GLK 2") on ChromeOS 158, the whole browser exits with SIGTRAP (a failed `CHECK`)
-as soon as it rasterizes a particular SVG at 24×24 device pixels at certain places on the page. Sometimes the whole device hangs and needs a hard power-off.
+as soon as it rasterizes a particular SVG at 24×24 device pixels at certain places on the page. Once, the whole device froze instead and needed a hard power-off.
 
 Found on an octopus (Bobba) Chromebook, ChromeOS 16868.39.0, Chrome 158.0.8127.135, display 1366×768, dpr 1.
 
@@ -15,7 +15,7 @@ Found on an octopus (Bobba) Chromebook, ChromeOS 16868.39.0, Chrome 158.0.8127.1
 
 ## Run
 
-Live: https://bvg-gynzy.github.io/chromeos_glk2_svg_crash_repro/minimal.html?image=crash.svg&left=1195.919&top=68.737&height=24
+Live: https://bvg-gynzy.github.io/chromeos_glk2_svg_crash_repro/minimal.html?image=crash.svg&left=1195&top=68&height=24
 
 Or locally:
 
@@ -23,10 +23,10 @@ Or locally:
 python3 -m http.server 8090 --bind 0.0.0.0
 ```
 
-On the Chromebook, maximize the browser window (1366×647 viewport) and open
-`http://<host-ip>:8090/minimal.html?image=crash.svg&left=1195.919&top=68.737&height=24`, then press **Draw**.
+On the Chromebook, open
+`http://<host-ip>:8090/minimal.html?image=crash.svg&left=1195&top=68&height=24`, then press **Draw**.
 
-## Results (GLK 2, dpr 1, 1366×647 viewport)
+## Results (GLK 2, dpr 1)
 
 | Drawn | Result |
 |---|---|
@@ -36,7 +36,7 @@ On the Chromebook, maximize the browser window (1366×647 viewport) and open
 | only its handwriting lines, or only line 6 (`crash.svg`) | crash |
 | the lines without `rotate(10)` | no crash |
 | the lines with `fill-rule="evenodd"` | crash |
-| `crash.svg` at left 1195.919, top 68.737 | whole device hangs |
+| `crash.svg` at left 1195.919, top 68.737 | crash; once the whole device froze instead |
 | `crash.svg` at left 1195, top 48 and higher (tested up to 68) | crash |
 | `crash.svg` at left 1195, top 47 or 24 | no crash |
 | `crash.svg` at left 24, top 68 or 24 | no crash |
