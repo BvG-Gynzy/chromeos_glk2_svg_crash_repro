@@ -1,6 +1,6 @@
 # ChromeOS GLK 2: a small SVG crashes the browser
 
-On Chromebooks with an Intel UHD Graphics 600 (Gemini Lake, "GLK 2") on ChromeOS 158, the whole browser exits with SIGTRAP (a failed `CHECK`)
+On Chromebooks with an Intel UHD Graphics 600 (Gemini Lake, "GLK 2") or UHD Graphics 605 ("GLK 3") on ChromeOS 158, the whole browser exits with SIGTRAP (a failed `CHECK`)
 as soon as it rasterizes a particular SVG at 24×24 device pixels at certain places on the page. Once, the whole device froze instead and needed a hard power-off.
 
 Found on an octopus (Bobba) Chromebook, ChromeOS 16868.39.0, Chrome 158.0.8127.135, display 1366×768, dpr 1.
@@ -42,4 +42,4 @@ On the Chromebook, open
 | `crash.svg` at left 24, top 68 or 24 | no crash |
 | `notebook.png` at left 1195.919, top 68.737, height 24 | no crash |
 
-Not tested: a GLK 3 (UHD Graphics 605) at exactly these sizes and positions.
+Also crashes on a GLK 3 (UHD Graphics 605) Chromebook.
